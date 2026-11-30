@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
-// Tests uart_tx and uart_rx by wiring tx -> rx (loopback), plus a hand-made frame into rx.
+
 module tb_uart ();
-    parameter DIV = 8;  // fast baud for simulation (real board: 434)
+    parameter DIV = 8;  
     reg clk = 0;
     localparam CLOCK_PERIOD = 20;
 
@@ -10,7 +10,7 @@ module tb_uart ();
     end
     reg rst = 1;
 
-    // ---- loopback: tx -> rx ----
+  
     reg tx_start = 0;
     reg [7:0] tx_data;
     wire line, tx_busy, rx_valid;
@@ -18,7 +18,7 @@ module tb_uart ();
     uart_tx #(.DIV(DIV)) tx (.clk(clk), .reset(rst), .start(tx_start), .data(tx_data), .tx(line), .busy(tx_busy));
     uart_rx #(.DIV(DIV)) rx (.clk(clk), .reset(rst), .rx(line), .data(rx_data), .valid(rx_valid));
 
-    // ---- second rx driven by a bit-banged line ----
+  
     reg  line2 = 1;
     wire v2;
     wire [7:0] d2;
@@ -47,7 +47,7 @@ module tb_uart ();
                 errors = errors + 1;
             end
             while (tx_busy) @(negedge clk);
-            repeat (2*DIV) @(negedge clk);  // let rx finish
+            repeat (2*DIV) @(negedge clk);  
             if (gotv && got === b)
                 $display("PASS loopback 0x%h", b);
             else begin
@@ -57,7 +57,7 @@ module tb_uart ();
         end
     endtask
 
-    // drive one 8N1 frame onto line2
+   
     task bitbang;
         input [7:0] b;
         integer j;
@@ -88,7 +88,7 @@ module tb_uart ();
         end
         for (k = 0; k < 6; k = k + 1) send(vec[k]);
 
-        // bit-banged frame: LSB first, 0x5A
+       
         bitbang(8'h5A);
         repeat (DIV) @(posedge clk);
         if (d2 === 8'h5A)
@@ -98,7 +98,6 @@ module tb_uart ();
             errors = errors + 1;
         end
 
-        // frame with bad stop bit must NOT produce valid
         begin : badstop
             reg sawv;
             sawv = 0;

@@ -5,7 +5,7 @@ module uart_rx (clk, reset, rx, data, valid);
     output reg [7:0] data;
     output reg valid;
 
-    parameter DIV = 434;
+    parameter DIV = 434; // how much it reads per second
 
     localparam IDLE      = 2'b00,
                START_BIT = 2'b01,

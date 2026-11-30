@@ -49,7 +49,7 @@ module tb_nonce_counter ();
         exp[14]=7'b0000110;
         exp[15]=7'b0001110;
 
-        // ---- hex7seg: all 16 digits ----
+        // hex7seg: all 16 digits
         for (k = 0; k < 16; k = k + 1) begin
             d = k;
             #1;
@@ -60,7 +60,7 @@ module tb_nonce_counter ();
         end
         $display("hex7seg: 16 digits checked");
 
-        // ---- counter ----
+        // counter 
         #50 rst = 0;
         @(negedge clk);
         expect32(nonce, 32'hF0, "start value after reset");
