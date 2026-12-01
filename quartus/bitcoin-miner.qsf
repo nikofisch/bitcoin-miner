@@ -890,6 +890,12 @@ set_instance_assignment -name PACKAGE_SKEW_COMPENSATION OFF -to HPS_DDR3_CK_P
 set_instance_assignment -name PACKAGE_SKEW_COMPENSATION OFF -to HPS_DDR3_CK_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RX
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TX
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/vga_controller.v"
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/vga_adapter.v"
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/vga_address_translator.v"
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/vga_painter.v"
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/snapshot.v"
+set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/vga_pll.v"
 set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/top_miner.v"
 set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/tb_nonce_counter.v"
 set_global_assignment -name VERILOG_FILE "//VSRV1/A.Homes\$/fischme1/Downloads/bitcoin-miner/rtl/tb_sha256_core.v"
