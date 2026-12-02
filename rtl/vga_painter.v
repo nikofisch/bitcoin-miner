@@ -1,67 +1,46 @@
-// vga_painter.v -- draws the miner's live numbers onto the course VGA adapter.
-//
-// The adapter owns a video memory: you hand it one pixel at a time as (x, y, colour, write)
-// and it scans that memory out to the monitor. So this module is a DRAWING circuit, the same
-// idea as the box in vga_demo.v, except the "object" it draws is a character cell.
-//
-// Screen: RESOLUTION = "320x240", COLOR_DEPTH = 9. The adapter draws each 320x240 pixel as a
-// 2x2 block on the real 640x480 display, so an 8x8 character appears 16x16 on the monitor.
-// That gives a 40 x 30 grid of readable characters.
-//
-// The STATIC labels are not drawn here. They are pre-rendered into miner_bg_320_9.mif, which
-// the adapter loads into its video memory when the FPGA is programmed, so they are on screen
-// immediately. This module only repaints the 201 cells whose contents change, 16 times a
-// second. gen_vga_data.py builds the MIF and the LAYOUT below from one table, so they match.
-//
-// Drawing one cell takes 67 clocks: 1 to address the label ROM, 1 to read the character code
-// and address the font ROM, 64 to write the 8x8 pixels, 1 to step to the next cell. A full
-// repaint is 201 x 67 = 13,467 clocks = 0.27 ms, about 0.4% of the time at 16 Hz. The rest of
-// the time `write` is low and the adapter just displays what is already in its memory.
-
 module vga_painter (
     clk, rst,
     state, nonce_shown, hash_shown, lz, target_n, start_nonce, runs_done, tx_idx,
     x, y, colour, write
 );
-    input         clk, rst;                   // 50 MHz
-    input  [3:0]  state;                      // top_miner FSM state (7,8 = sending, 9 = found)
-    input  [31:0] nonce_shown;                // sampled nonce
-    input  [255:0] hash_shown;                // sampled hash, display order (zeros first)
-    input  [8:0]  lz;                         // leading zero bits of hash_shown
-    input  [4:0]  target_n;                   // SW[4:0]
-    input  [31:0] start_nonce;                // nonce this run started from
-    input  [7:0]  runs_done;
-    input  [5:0]  tx_idx;                     // UART byte index 0..35
+    input clk, rst;
+    input [3:0] state; // top_miner FSM state (7,8 = sending, 9 = found)
+    input [31:0] nonce_shown; // sampled nonce
+    input [255:0] hash_shown; // sampled hash, diesplaying zeros first
+    input [8:0] lz; // leading zero bits of hash_shown
+    input [4:0] target_n; // SW[4:0]
+    input [31:0] start_nonce; // nonce this run started from
+    input [7:0] runs_done;
+    input [5:0] tx_idx; // UART byte index 0..35
 
-    output [8:0]  x;                          // to vga_adapter .x  (nX = 9 at 320x240)
-    output [7:0]  y;                          // to vga_adapter .y  (nY = 8 at 320x240)
-    output [8:0]  colour;                     // to vga_adapter .color (COLOR_DEPTH = 9)
-    output        write;                      // to vga_adapter .write
+    output [8:0]  x; // to vga_adapter .x (nX = 9 at 320x240 for 0-319)
+    output [7:0]  y; // to vga_adapter .y (nY = 8 at 320x240 for 0-239)
+    output [8:0]  colour; // to vga_adapter .color (COLOR_DEPTH = 9)
+    output        write; // to vga_adapter .write
 
-    parameter REFRESH_DIV = 3_125_000;        // 50 MHz / 16 Hz
-    localparam NFLD = 4'd11;                  // number of entries in the LAYOUT case below
+    parameter REFRESH_DIV = 3_125_000; // 50 MHz / 16 Hz for the new memory repaint
+    localparam NFLD = 4'd11; // number of entries in the LAYOUT case below
 
-    // 9-bit colours, {R[2:0], G[2:0], B[2:0]}. Keep in step with gen_vga_data.py.
-    localparam [8:0] C_DIM   = 9'o334,        // grey-blue, ordinary text
+    // 9-bit colours in octal, {R[2:0], G[2:0], B[2:0]}
+    localparam [8:0] C_DIM   = 9'o334, // grey-blue, ordinary text
                      C_WHITE = 9'o777,
-                     C_BLUE  = 9'o257,        // nonce and header values
-                     C_GREEN = 9'o164,        // leading zeros, found
-                     C_AMBER = 9'o752,        // target marker, searching
-                     C_BAR   = 9'o011,        // unlit bar segment
+                     C_BLUE  = 9'o257, // nonce and header values
+                     C_GREEN = 9'o164, // leading zeros, found
+                     C_AMBER = 9'o752, // target marker, searching
+                     C_BAR   = 9'o011, // unlit bar segment
                      C_BLACK = 9'o000;
 
-    // ---------------------------------------------------------------- refresh tick
+    // Refresh tick
     reg [21:0] div;
-    wire       tick = (div == REFRESH_DIV - 1);
+    wire tick = (div == REFRESH_DIV - 1); // true or false
     always @(posedge clk)
         if (rst) div <= 22'd0;
-        else     div <= tick ? 22'd0 : div + 1'b1;
-
-    // ---------------------------------------------------------------- LAYOUT
-    // Which cells get repainted. Must match LAYOUT in gen_vga_data.py.
-    reg  [3:0] fld;
-    reg  [4:0] f_row;
-    reg  [5:0] f_c0, f_c1;
+        else     div <= tick ? 22'd0 : div + 1'b1; // div is 0 if tick is true, div increments by 1 if tick is false
+    
+    // Layout on the monitor 
+    reg  [3:0] fld; // categorizing the data fields for replacement; simplifying into set rows and colours
+    reg  [4:0] f_row; // 5 bits for 30 rows; every character is 8x8 pixels leainvg 240/8 = 30 rows of glyphs
+    reg  [5:0] f_c0, f_c1; // first and last columns of a given fields rows; entire range spanned
     always @(*)
         case (fld)
             4'd0:  begin f_row = 5'd0;  f_c0 = 6'd21; f_c1 = 6'd37; end  // state chips
