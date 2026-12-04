@@ -101,22 +101,20 @@ module top_miner (
     .start_val(start_val), .nonce(nonce));
     // Nonce counter module instantiation
     
-    // header stores the nonce little-endian
-    wire [31:0] nonce_le = {nonce[7:0], nonce[15:8], nonce[23:16], nonce[31:24]};
+    wire [31:0] nonce_le = {nonce[7:0], nonce[15:8], nonce[23:16], nonce[31:24]}; // Least significant byte order storage for insertion into block 2
     wire [511:0] block2 = {header_tail, nonce_le, 8'h80, 312'd0, 64'd640}; // block 2 = 12 B tail + 4 byte nonce + 0x80 + zeros + 64-bit length (80 B = 640 bits)
 
     // target compare
-    // Reverse the digest bytes to compare the Bitcoin hash as an unsigned integer.
     reg [255:0] hash_rev;
     integer i;
     always @(*) begin
         for (i = 0; i < 32; i = i + 1)
-        hash_rev[8*i +: 8] = digest2[255 - 8*i -: 8];
+            hash_rev[8*i +: 8] = digest2[255 - 8*i -: 8]; // Reverse the digest bytes to compare the Bitcoin hash as an unsigned integer
     end
 
-    wire hit = (hash_rev <= target);
+    wire hit = (hash_rev <= target); // The check comparing the hash vs the target value each iteration
 
-    // Establishing the number of leading zeros for target value
+    // Establishing the number of leading zeros for target value; purely for VGA
     function [4:0] target_leading_zeros;
         input [30:0] high_bits; // 31 bits for target value
         integer bit_number;
@@ -200,12 +198,12 @@ module top_miner (
                     end
                 end
                 MID_GO: begin
-                    target_n <= target_leading_zeros(target[255:225]); // Instantiate target of leading 0 from the 
+                    target_n <= target_leading_zeros(target[255:225]); // Instantiate target_n of leading zeros from the top 31 bits of target
                     state <= MID_WAIT;
                 end
                 MID_WAIT: begin
                     if (core_done) begin
-                        midstate <= core_hout;
+                        midstate <= core_hout; // Save the result into midstate
                         state <= H1_GO;
                     end
                 end
@@ -213,7 +211,7 @@ module top_miner (
                 state <= H1_WAIT;
                 H1_WAIT: begin
                     if (core_done) begin
-                        digest1 <= core_hout;
+                        digest1 <= core_hout; // Save the result of the full hash, continuing off from midstate 
                         state <= H2_GO;
                     end
                 end
@@ -221,7 +219,7 @@ module top_miner (
                 state <= H2_WAIT;
                 H2_WAIT: begin
                     if (core_done) begin
-                        digest2 <= core_hout;
+                        digest2 <= core_hout; // Save the result into digest2
                         state <= CHECK;
                     end
                 end
@@ -231,17 +229,17 @@ module top_miner (
                         runs_done <= runs_done + 1'b1;
                         state <= SEND_GO;
                     end else begin
-                        state <= H1_GO;
+                        state <= H1_GO; // Loop back to H1_GO since the header's first block hasn't changed, only the nonce in block2 has
                     end
                 end
                 SEND_GO:
-                state <= SEND_WAIT;
+                state <= SEND_WAIT; // Pulse tx_start in combinational FSM
                 SEND_WAIT: begin
-                    if (!tx_busy) begin
+                    if (!tx_busy) begin // Byte is finished sending?
                         if (tx_idx == 6'd35) begin
-                            state <= FOUND;
+                            state <= FOUND; // If all 36 bytes are sent then move to found; {nonce, hash_rev} is 4 + 32 = 36 bytes
                         end else begin
-                            tx_idx <= tx_idx + 1'b1;
+                            tx_idx <= tx_idx + 1'b1; // Increment until everything is sent
                             state <= SEND_GO;
                         end
                     end
@@ -255,7 +253,7 @@ module top_miner (
     // HEX display
     nonce_display #(.DIV(DISPLAY_DIV)) nd (.clk(clk), .rst(rst), .found(found),
                                            .nonce(nonce), .shown(shown)); // Instantiate the nonce_display modules
-    // Each HEX 
+    // Each HEX displayer taking 4 bytes for hexadeciaml value
     hex7seg h0 (shown[3:0], HEX0);
     hex7seg h1 (shown[7:4], HEX1);
     hex7seg h2 (shown[11:8], HEX2);
